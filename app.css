@@ -72,6 +72,9 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .ditems{margin:0}.ditems .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ditems .pr{font-variant-numeric:tabular-nums}
 .dcard .body>.items{margin-top:0}
 .dtext{font-size:13px;color:var(--t2)}
+.rsum{font-size:13px;color:var(--t2);line-height:1.45;margin:0}
+.scard .rsum{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.revbox .rsum{font-size:14px;margin-top:8px}
 .chev{align-self:center;width:18px;height:18px;color:var(--t3);flex:none}
 .sec{display:flex;flex-direction:column;gap:8px}
 .srow{display:flex;align-items:center;gap:12px;background:var(--s);border-radius:10px;padding:9px 12px}

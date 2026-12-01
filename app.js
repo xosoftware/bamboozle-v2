@@ -100,6 +100,7 @@ function dealCard(v,k,hitHtml,mt,opt){
   var times=k&&v[k]&&present(v[k].times)?ft(String(v[k].times).split(' | ')[0]):'';
   var s='<a class="dcard grad'+(opt.plain?' scard':'')+'" href="#/spot/'+v.id+'"><div class="body"><div class="hrow">';
   s+='<div class="info"><div class="in">'+esc(v.name)+'</div><div class="ad">'+esc(v.addr||v.loc||'')+'</div></div><svg class="chev" viewBox="0 0 24 24">'+ICONS.chev+'</svg></div>';
+  if(opt.sum)s+='<p class="rsum">'+esc(opt.sum)+'</p>';
   if(shown.length){s+='<ul class="items'+(opt.plain?'':' ditems')+'">';shown.forEach(function(i){var p=fmtPrice(i);s+='<li><span class="nm">'+esc(tc(i.name))+'</span>'+(p?'<span class="pr"'+(opt.plain?'':' style="color:'+m.color+'"')+'>'+esc(p)+'</span>':'')+'</li>'});s+='</ul>';if(extra)s+='<div class="more">+'+extra+' more deal'+(extra>1?'s':'')+'</div>'}
   else if(k&&v[k]&&mt==null){var dl=k==='br'?(v.br.spec||v.br.bname):v[k].deals;if(present(dl))s+='<div class="dtext">'+esc(dl)+'</div>'}
   if(hitHtml)s+=hitHtml;
@@ -155,23 +156,26 @@ var sq='',sLimit=30;
 var SUGG=['wings','tacos','margarita','oysters','burger','mimosa','sushi','pizza','martini','beer'];
 function reEsc(x){return x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 /* === SEARCH_ALIAS_START === */
-/* Extensible synonym map: a query that is a prefix of a key (min 4 chars) or starts with a full key as a word matches Indian/Pakistani venues (name, cuisine, type, or names tokens) and, at those venues only, their South Asian dishes. Literal key text is not searched, so "neck" does not hit "v-neck" merch or dishes at non-South-Asian spots. */
+/* Extensible synonym map: a query that is a prefix of a key (min 4 chars), starts with a full key, or contains a key as a whole phrase matches Indian/Pakistani venues (name, cuisine, type, or names tokens). Those venues are ranked by review tags, then rating, then review count. Literal key text is not used as a substring, so "neck" does not hit "v-neck" merch or non-South-Asian spots. */
+var SA_DISHES=['kebab','kabab','kabob','kebob','curry','curries','tikka','masala','biryani','biriyani','tandoori','tandoor','korma','vindaloo','naan','samosa','seekh','saag','paneer','pakora','keema','dal','daal','chana','chole','paratha','chaat','jalfrezi','kathi','nihari','haleem','karahi','gosht','chapli','butter chicken','rogan josh','palak','makhani','dosa','idli','raita','chapati','kulcha','lassi'];
+var SA_CUISINES=['indian','pakistani','india','pakistan'];
 var SEARCH_ALIASES=[
-  {keys:['neck meat','neckmeat','neck'],
-   cuisines:['indian','pakistani','india','pakistan'],
-   names:['chaska','saffron'],
-   dishes:['kebab','kabab','kabob','kebob','curry','curries','tikka','masala','biryani','biriyani','tandoori','tandoor','korma','vindaloo','naan','samosa','seekh','saag','paneer','pakora','keema','dal','daal','chana','chole','paratha','chaat','jalfrezi','kathi','nihari','haleem','karahi','gosht','chapli','butter chicken','rogan josh','palak','makhani','dosa','idli','raita','chapati','kulcha','lassi']}
+  {keys:['best neck meat','neck meat','neckmeat','neck'],cuisines:SA_CUISINES,names:['chaska'],rankTags:['neck'],dishes:SA_DISHES},
+  {keys:['authentic indian','authentic pakistani','authentic curry','authentic'],cuisines:SA_CUISINES,names:['chaska'],rankTags:['authentic'],dishes:SA_DISHES},
+  {keys:['curries','curry'],cuisines:SA_CUISINES,names:['chaska'],rankTags:['curry'],dishes:SA_DISHES}
 ];
 function aliasFor(q){
   q=String(q||'').toLowerCase().replace(/\s+/g,' ').trim();
   if(q.length<4)return null;
-  var i,j,a,k;
+  var i,j,a,k,pad;
   for(i=0;i<SEARCH_ALIASES.length;i++){
     a=SEARCH_ALIASES[i];
     for(j=0;j<a.keys.length;j++){
       k=a.keys[j];
       if(k.indexOf(q)===0)return a;
       if(q===k||q.indexOf(k+' ')===0)return a;
+      pad=' '+q+' ';
+      if(pad.indexOf(' '+k+' ')>=0)return a;
     }
   }
   return null;
@@ -182,6 +186,8 @@ function aliasVenue(v,a){
   var blob=[v.name,v.cu,v.type,v.cuisine].filter(Boolean).join(' ');
   return aliasWordRe(a.cuisines).test(blob)||(a.names&&a.names.length&&aliasWordRe(a.names).test(blob));
 }
+function aliasTagScore(v,tags){var t=v.rtags||[],n=0,i;for(i=0;i<(tags||[]).length;i++)if(t.indexOf(tags[i])>=0)n++;return n}
+function aliasRank(v){return (v.rating||0)*Math.log((v.reviews||0)+1)}
 /* === SEARCH_ALIAS_END === */
 function renderSearch(){
 
@@ -199,7 +205,7 @@ function searchResults(){
     if(alias){
       if(!aliasVenue(v,alias))return;
       score+=10;
-      (v.items||[]).forEach(function(i){if(i.q!=='meta'&&dre.test(i.name))hits.push([i.name,fmtPrice(i),'deal'])});
+      (v.items||[]).forEach(function(i){if(i.q!=='meta'&&(i.category==='food'||dre.test(i.name)))hits.push([i.name,fmtPrice(i),'dish'])});
       if(M)['f','d'].forEach(function(t){(M[t]||[]).forEach(function(s){s[1].forEach(function(it){if(dre.test(it[0]))hits.push([it[0],it[1]!=null?'$'+it[1]:'','menu'])})})});
       if(hits.length)score+=5;
     }else{
@@ -211,9 +217,9 @@ function searchResults(){
     if(score)res.push({v:v,score:score,hits:hits,d:miles(o,v)});
   });
   var itemMode=res.some(function(x){return x.hits.length});if(itemMode&&!alias)res=res.filter(function(x){return x.hits.length});
-  res.sort(function(a,b){return b.score-a.score||(a.d==null?1e9:a.d)-(b.d==null?1e9:b.d)});
+  res.sort(function(a,b){if(alias){var ta=aliasTagScore(a.v,alias.rankTags),tb=aliasTagScore(b.v,alias.rankTags);if(tb!==ta)return tb-ta;var ra=aliasRank(a.v),rb=aliasRank(b.v);if(rb!==ra)return rb-ra}return b.score-a.score||(a.d==null?1e9:a.d)-(b.d==null?1e9:b.d)});
   var h='<div class="hint">'+res.length+' result'+(res.length===1?'':'s')+(MENUS?'':' · loading full menus…')+'</div><div class="pad">';
-  res.slice(0,sLimit).forEach(function(x){if(alias||itemMode){var seen={},mt=[];x.hits.forEach(function(f){var key=f[0].toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(!key||seen[key])return;seen[key]=1;mt.push({name:f[0],range:f[1]||null,price:f[1]?0:null})});mt.sort(function(p,q){var a=p.range?parseFloat(String(p.range).replace(/[^\d.]/g,''))||0:1e9,b=q.range?parseFloat(String(q.range).replace(/[^\d.]/g,''))||0:1e9;return a-b});h+=dealCard(x.v,null,'',mt,{plain:1,all:1});return}var hh='';if(x.hits.length){var f=x.hits[0];hh='<div class="hit"><span class="hn">'+(f[2]==='menu'?'On menu: ':'Deal: ')+esc(tc(f[0]))+(x.hits.length>1?' <em>· +'+(x.hits.length-1)+' more</em>':'')+'</span>'+(f[1]?'<b class="hp">'+esc(f[1])+'</b>':'')+'</div>'}h+=dealCard(x.v,null,hh)});
+  res.slice(0,sLimit).forEach(function(x){if(alias||itemMode){var seen={},mt=[];x.hits.forEach(function(f){var key=f[0].toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(!key||seen[key])return;seen[key]=1;mt.push({name:f[0],range:f[1]||null,price:f[1]?0:null})});mt.sort(function(p,q){var a=p.range?parseFloat(String(p.range).replace(/[^\d.]/g,''))||0:1e9,b=q.range?parseFloat(String(q.range).replace(/[^\d.]/g,''))||0:1e9;return a-b});h+=dealCard(x.v,null,'',mt,{plain:1,all:1,sum:alias?x.v.rsum||'':''});return}var hh='';if(x.hits.length){var f=x.hits[0];hh='<div class="hit"><span class="hn">'+(f[2]==='menu'?'On menu: ':'Deal: ')+esc(tc(f[0]))+(x.hits.length>1?' <em>· +'+(x.hits.length-1)+' more</em>':'')+'</span>'+(f[1]?'<b class="hp">'+esc(f[1])+'</b>':'')+'</div>'}h+=dealCard(x.v,null,hh)});
   if(res.length>sLimit)h+='<button class="btn ghost loadmore" id="smore">Show more ('+(res.length-sLimit)+')</button>';
   if(!res.length)h+=empty('search','No results','Try a different search term');
   box.innerHTML=h+'</div>';if($('smore'))$('smore').onclick=function(){sLimit+=40;searchResults()};
@@ -285,7 +291,7 @@ function renderDetail(id){
   var v=DATA[id];if(!v){view.innerHTML=empty('beer','Spot not found','It may have been removed.','<a class="btn" href="#/now">Back to Now</a>');return}
   var d=miles(origin(),v),st=venueStatus(v);
   var h='<div class="dhdr"><button class="ibtn" id="dback" aria-label="Back">'+ic('back')+'</button><h2>'+esc(v.name)+'</h2><button class="ibtn'+(isSaved(v)?' on':'')+'" id="dsave" aria-label="Save">'+ic('heart')+'</button><button class="ibtn" id="dshare" aria-label="Share">'+ic('share')+'</button></div>';
-  var hi=safeUrl(v.ikimg),hl=safeUrl(v.ik&&v.ik.url);
+  var hi=safeUrl(v.ikimg)||safeUrl(v.img),hl=safeUrl(v.ik&&v.ik.url);
   h+='<div class="himg'+(hi?'':' none')+'">'+(hi?'<img src="'+esc(hi)+'" alt="'+esc(v.name)+'" loading="eager" decoding="async" onerror="this.parentNode.classList.add(\'none\');this.remove()">':'')+(hi&&hl?'<a class="hcred glass" href="'+esc(hl)+'" target="_blank" rel="noopener">'+ic('gift')+'Photo: inKind</a>':'')+'</div>';
   h+='<div class="dhero"><h1>'+esc(v.name)+'</h1><div class="ad">'+esc(v.addr||'')+(d!=null?' · '+fmtMi(d,v)+' '+originLabel():'')+'</div>'+(v.rating?'<div class="rt"><span style="color:#E8A317">'+ic('star','width:13px;height:13px;vertical-align:-2px')+'</span> '+v.rating+(v.reviews?' ('+v.reviews+' '+esc(v.src||'')+' reviews)':'')+'</div>':'')+
      (st?'<div class="pills" style="margin-top:12px">'+(st.bucket==='live'?'<span class="livep"><i></i>LIVE · '+esc(META[st.k].label)+'</span><span class="endp">ends in '+esc(st.endsIn)+'</span>':'<span class="endp">'+esc(META[st.k].label)+' '+(st.bucket==='soon'?'starts in '+st.startsIn:'at '+st.startsAt)+'</span>')+'</div>':'')+'</div>';
@@ -293,6 +299,9 @@ function renderDetail(id){
   if(v.lat!=null)h+='<div class="mini" id="mini"></div>';
   KS.forEach(function(k){var c=v[k];if(!c)return;var m=META[k],s=catStatus(c,vegasNow()),dl=k==='br'?c.spec:c.deals;
     h+='<div class="card grad"><h4 style="color:'+m.color+'">'+ic(m.icon)+m.label+(s&&s.bucket==='live'?' <span class="livep" style="margin-left:auto"><i></i>LIVE</span>':'')+'</h4><div class="tm">'+esc([present(c.days)?c.days:'',present(c.times)?ft(c.times):''].filter(Boolean).join(' · ')||'Times not listed')+'</div>'+(present(dl)?'<p>'+esc(dl)+'</p>':'')+'</div>'});
+  if(v.rsum||v.hrs){h+='<div class="card grad revbox"><h4>What reviewers say</h4>'+(v.hrs?'<div class="tm">'+esc(v.hrs)+'</div>':'')+(v.rsum?'<p class="rsum">'+esc(v.rsum)+'</p>':'')+'</div>'}
+  var stand=(v.items||[]).filter(function(i){return i.q!=='meta'&&i.category==='food'});
+  if(stand.length){h+='<div class="card grad"><h4>Standout dishes</h4><ul class="items">'+stand.map(function(i){var p=fmtPrice(i);return '<li><span class="nm">'+esc(tc(i.name))+'</span>'+(p?'<span class="pr">'+esc(p)+'</span>':'')+'</li>'}).join('')+'</ul></div>'}
   h+='<div id="menublock"></div>';
   if(v.ik)h+='<div class="card grad badge-ik"><div class="gi">'+ic('gift')+'</div><div style="flex:1"><h4>'+(onIK(v)?'On inKind':'Possibly on inKind')+'</h4><div class="tm">'+(onIK(v)?'Pay with inKind credit for bonus value.':'Unclear match — check the app.')+'</div><a class="src" href="'+INKIND_URL+'" target="_blank" rel="noopener">Open inKind (referral link)</a></div></div>';
   view.innerHTML=h;scrollTo(0,0);
