@@ -101,7 +101,7 @@ function dealCard(v,k,hitHtml,mt,opt){
   var s='<a class="dcard grad'+(opt.plain?' scard':'')+'" href="#/spot/'+v.id+'"><div class="body"><div class="hrow">';
   s+='<div class="info"><div class="in">'+esc(v.name)+'</div><div class="ad">'+esc(v.addr||v.loc||'')+'</div></div><svg class="chev" viewBox="0 0 24 24">'+ICONS.chev+'</svg></div>';
   if(shown.length){s+='<ul class="items'+(opt.plain?'':' ditems')+'">';shown.forEach(function(i){var p=fmtPrice(i);s+='<li><span class="nm">'+esc(tc(i.name))+'</span>'+(p?'<span class="pr"'+(opt.plain?'':' style="color:'+m.color+'"')+'>'+esc(p)+'</span>':'')+'</li>'});s+='</ul>';if(extra)s+='<div class="more">+'+extra+' more deal'+(extra>1?'s':'')+'</div>'}
-  else if(k&&v[k]){var dl=k==='br'?(v.br.spec||v.br.bname):v[k].deals;if(present(dl))s+='<div class="dtext">'+esc(dl)+'</div>'}
+  else if(k&&v[k]&&mt==null){var dl=k==='br'?(v.br.spec||v.br.bname):v[k].deals;if(present(dl))s+='<div class="dtext">'+esc(dl)+'</div>'}
   if(hitHtml)s+=hitHtml;
   s+='</div><div class="foot"><div class="fl">'+(k?'<span class="ty" style="color:'+m.color+'">'+ic(m.icon)+m.label+'</span>':'')+(times?'<span>'+ic('clock')+esc(times)+'</span>':'')+(d!=null?'<span>'+ic('pin')+fmtMi(d,v)+'</span>':'')+'</div><div class="fr">'+(onIK(v)?'<span class="ikb">'+ic('gift')+'inKind</span>':'')+(st&&st.bucket==='live'?'<span class="liveb"><i></i>Live</span>':'')+'</div></div></a>';
   return s;
@@ -154,7 +154,37 @@ function bindChips(attr,fn){view.querySelectorAll('[data-'+attr+']').forEach(fun
 var sq='',sLimit=30;
 var SUGG=['wings','tacos','margarita','oysters','burger','mimosa','sushi','pizza','martini','beer'];
 function reEsc(x){return x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+/* === SEARCH_ALIAS_START === */
+/* Extensible synonym map: a query that is a prefix of a key (min 4 chars) or starts with a full key as a word expands to cuisine/name tokens and dish terms. Literal key text is not searched, so "neck" does not hit "v-neck" merch. */
+var SEARCH_ALIASES=[
+  {keys:['neck meat','neckmeat','neck'],
+   cuisines:['indian','pakistani','india','pakistan'],
+   names:['chaska','saffron'],
+   dishes:['kebab','kabab','kabob','kebob','curry','curries','tikka','masala','biryani','biriyani','tandoori','tandoor','korma','vindaloo','naan','samosa','seekh','saag','paneer','pakora','keema','paratha','chaat','jalfrezi','kathi','nihari','karahi','gosht']}
+];
+function aliasFor(q){
+  q=String(q||'').toLowerCase().replace(/\s+/g,' ').trim();
+  if(q.length<4)return null;
+  var i,j,a,k;
+  for(i=0;i<SEARCH_ALIASES.length;i++){
+    a=SEARCH_ALIASES[i];
+    for(j=0;j<a.keys.length;j++){
+      k=a.keys[j];
+      if(k.indexOf(q)===0)return a;
+      if(q===k||q.indexOf(k+' ')===0)return a;
+    }
+  }
+  return null;
+}
+function aliasWordRe(words){return new RegExp('(^|[^a-z])('+words.map(function(w){return reEsc(w).replace(/\s+/g,'\\s+')}).join('|')+')(?![a-z])','i')}
+function aliasDishRe(a){return new RegExp('(^|[^a-z])('+a.dishes.map(function(w){return reEsc(w).replace(/\s+/g,'\\s+')+'s?'}).join('|')+')(?![a-z])','i')}
+function aliasVenue(v,a){
+  var blob=[v.name,v.cu,v.type,v.cuisine].filter(Boolean).join(' ');
+  return aliasWordRe(a.cuisines).test(blob)||(a.names&&a.names.length&&aliasWordRe(a.names).test(blob));
+}
+/* === SEARCH_ALIAS_END === */
 function renderSearch(){
+
   view.innerHTML=header('Find a spot, a dish, or a drink.')+'<label class="sbox">'+ic('search')+'<input id="sq" type="search" placeholder="Search spots, dishes, drinks, areas" autocomplete="off" enterkeyhint="search" value="'+esc(sq)+'"><button id="sx" aria-label="Clear search"'+(sq?'':' hidden')+'>'+ic('x')+'</button></label><div id="sres"></div>';
   var inp=$('sq');inp.oninput=function(){sq=inp.value;sLimit=30;$('sx').hidden=!sq;searchResults()};$('sx').onclick=function(){sq='';inp.value='';$('sx').hidden=true;searchResults();inp.focus()};
   searchResults();loadMenus().then(function(){if(location.hash.indexOf('#/search')===0&&sq)searchResults()});
@@ -163,18 +193,26 @@ function searchResults(){
   var box=$('sres');if(!box)return;var q=sq.trim();
   if(!q){box.innerHTML='<div class="hint">Try one of these</div><div class="chips" style="flex-wrap:wrap">'+SUGG.map(function(s){return '<button class="chip" data-sg="'+s+'">'+s+'</button>'}).join('')+'</div>';
     box.querySelectorAll('[data-sg]').forEach(function(b){b.onclick=function(){sq=b.getAttribute('data-sg');$('sq').value=sq;$('sx').hidden=false;searchResults()}});return}
-  var re=new RegExp('(^|[^a-z])'+reEsc(q.toLowerCase()),'i'),o=origin(),res=[];
+  var alias=aliasFor(q),re=alias?null:new RegExp('(^|[^a-z])'+reEsc(q.toLowerCase()),'i'),dre=alias?aliasDishRe(alias):null,o=origin(),res=[];
   DATA.forEach(function(v){
-    var score=0,hits=[];
-    if(re.test(v.name))score+=10;if(re.test(v.loc||'')||re.test(v.addr||''))score+=3;
-    (v.items||[]).forEach(function(i){if(i.q!=='meta'&&re.test(i.name))hits.push([i.name,fmtPrice(i),'deal'])});
-    var M=MENUS&&MENUS[v.id];if(M)['f','d'].forEach(function(t){(M[t]||[]).forEach(function(s){s[1].forEach(function(it){if(re.test(it[0]))hits.push([it[0],it[1]!=null?'$'+it[1]:'','menu'])})})});
-    if(hits.length)score+=5;if(score)res.push({v:v,score:score,hits:hits,d:miles(o,v)});
+    var score=0,hits=[],M=MENUS&&MENUS[v.id];
+    if(alias){
+      if(aliasVenue(v,alias))score+=10;
+      (v.items||[]).forEach(function(i){if(i.q!=='meta'&&dre.test(i.name))hits.push([i.name,fmtPrice(i),'deal'])});
+      if(M)['f','d'].forEach(function(t){(M[t]||[]).forEach(function(s){s[1].forEach(function(it){if(dre.test(it[0]))hits.push([it[0],it[1]!=null?'$'+it[1]:'','menu'])})})});
+      if(hits.length)score+=5;
+    }else{
+      if(re.test(v.name))score+=10;if(re.test(v.loc||'')||re.test(v.addr||''))score+=3;
+      (v.items||[]).forEach(function(i){if(i.q!=='meta'&&re.test(i.name))hits.push([i.name,fmtPrice(i),'deal'])});
+      if(M)['f','d'].forEach(function(t){(M[t]||[]).forEach(function(s){s[1].forEach(function(it){if(re.test(it[0]))hits.push([it[0],it[1]!=null?'$'+it[1]:'','menu'])})})});
+      if(hits.length)score+=5;
+    }
+    if(score)res.push({v:v,score:score,hits:hits,d:miles(o,v)});
   });
-  var itemMode=res.some(function(x){return x.hits.length});if(itemMode)res=res.filter(function(x){return x.hits.length});
+  var itemMode=res.some(function(x){return x.hits.length});if(itemMode&&!alias)res=res.filter(function(x){return x.hits.length});
   res.sort(function(a,b){return b.score-a.score||(a.d==null?1e9:a.d)-(b.d==null?1e9:b.d)});
   var h='<div class="hint">'+res.length+' result'+(res.length===1?'':'s')+(MENUS?'':' · loading full menus…')+'</div><div class="pad">';
-  res.slice(0,sLimit).forEach(function(x){if(itemMode){var seen={},mt=[];x.hits.forEach(function(f){var key=f[0].toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(!key||seen[key])return;seen[key]=1;mt.push({name:f[0],range:f[1]||null,price:f[1]?0:null})});mt.sort(function(p,q){var a=p.range?parseFloat(String(p.range).replace(/[^\d.]/g,''))||0:1e9,b=q.range?parseFloat(String(q.range).replace(/[^\d.]/g,''))||0:1e9;return a-b});h+=dealCard(x.v,null,'',mt,{plain:1,all:1});return}var hh='';if(x.hits.length){var f=x.hits[0];hh='<div class="hit"><span class="hn">'+(f[2]==='menu'?'On menu: ':'Deal: ')+esc(tc(f[0]))+(x.hits.length>1?' <em>· +'+(x.hits.length-1)+' more</em>':'')+'</span>'+(f[1]?'<b class="hp">'+esc(f[1])+'</b>':'')+'</div>'}h+=dealCard(x.v,null,hh)});
+  res.slice(0,sLimit).forEach(function(x){if(alias||itemMode){var seen={},mt=[];x.hits.forEach(function(f){var key=f[0].toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(!key||seen[key])return;seen[key]=1;mt.push({name:f[0],range:f[1]||null,price:f[1]?0:null})});mt.sort(function(p,q){var a=p.range?parseFloat(String(p.range).replace(/[^\d.]/g,''))||0:1e9,b=q.range?parseFloat(String(q.range).replace(/[^\d.]/g,''))||0:1e9;return a-b});h+=dealCard(x.v,null,'',mt,{plain:1,all:1});return}var hh='';if(x.hits.length){var f=x.hits[0];hh='<div class="hit"><span class="hn">'+(f[2]==='menu'?'On menu: ':'Deal: ')+esc(tc(f[0]))+(x.hits.length>1?' <em>· +'+(x.hits.length-1)+' more</em>':'')+'</span>'+(f[1]?'<b class="hp">'+esc(f[1])+'</b>':'')+'</div>'}h+=dealCard(x.v,null,hh)});
   if(res.length>sLimit)h+='<button class="btn ghost loadmore" id="smore">Show more ('+(res.length-sLimit)+')</button>';
   if(!res.length)h+=empty('search','No results','Try a different search term');
   box.innerHTML=h+'</div>';if($('smore'))$('smore').onclick=function(){sLimit+=40;searchResults()};
@@ -404,7 +442,7 @@ function route(){
   if(tab!=='map'&&tab!=='spot'&&tab!=='chat')scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);
-window.BB2={setNow:function(d,m){NOW_OVERRIDE=d==null?null:{day:d,min:m};route()},chatLen:function(){return chatBusy?-1:chatLog.length}};
+window.BB2={setNow:function(d,m){NOW_OVERRIDE=d==null?null:{day:d,min:m};route()},chatLen:function(){return chatBusy?-1:chatLog.length},aliasFor:aliasFor};
 setInterval(function(){var t=location.hash.split('/')[1]||'now';if(t==='now'&&!NOW_OVERRIDE){var y=scrollY;renderNow();scrollTo(0,y)}},60000);
 fetch('data.json',{cache:'no-cache'}).then(function(r){return r.json()}).then(function(d){
   DATA=d;DATA.forEach(function(v,i){v.id=i;KS.forEach(function(k){if(v[k]&&!realDeal(v,k)){v['nv_'+k]=v[k];v[k]=null}})});
