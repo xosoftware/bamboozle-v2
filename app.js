@@ -155,12 +155,13 @@ var sq='',sLimit=30;
 var SUGG=['wings','tacos','margarita','oysters','burger','mimosa','sushi','pizza','martini','beer'];
 function reEsc(x){return x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 /* === SEARCH_ALIAS_START === */
-/* Extensible synonym map: a query that is a prefix of a key (min 4 chars) or starts with a full key as a word expands to cuisine/name tokens and dish terms. Literal key text is not searched, so "neck" does not hit "v-neck" merch. */
+/* Extensible synonym map: a query that is a prefix of a key (min 4 chars) or starts with a full key as a word expands to cuisine/name tokens and dish terms. Literal key text is not searched, so "neck" does not hit "v-neck" merch. At Indian/Pakistani venues (name, cuisine, type, or names tokens), dishes may include curry/kebab; at other venues only unambiguous Indian/Pakistani dishes (strict) match. */
 var SEARCH_ALIASES=[
   {keys:['neck meat','neckmeat','neck'],
    cuisines:['indian','pakistani','india','pakistan'],
    names:['chaska','saffron'],
-   dishes:['kebab','kabab','kabob','kebob','curry','curries','tikka','masala','biryani','biriyani','tandoori','tandoor','korma','vindaloo','naan','samosa','seekh','saag','paneer','pakora','keema','paratha','chaat','jalfrezi','kathi','nihari','karahi','gosht']}
+   dishes:['kebab','kabab','kabob','kebob','curry','curries','tikka','masala','biryani','biriyani','tandoori','tandoor','korma','vindaloo','naan','samosa','seekh','saag','paneer','pakora','keema','dal','daal','chana','chole','paratha','chaat','jalfrezi','kathi','nihari','haleem','karahi','gosht','chapli','butter chicken','rogan josh','palak','makhani','dosa','idli','raita','chapati','kulcha','lassi'],
+   strict:['tikka masala','tikka','biryani','biriyani','tandoori','tandoor','korma','vindaloo','naan','samosa','seekh','saag','paneer','pakora','keema','dal','daal','chana','chole','butter chicken','nihari','haleem','karahi','chapli','paratha','chaat','jalfrezi','kathi','gosht','rogan josh','palak','makhani','dosa','idli','raita','chapati','kulcha','lassi']}
 ];
 function aliasFor(q){
   q=String(q||'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -177,7 +178,9 @@ function aliasFor(q){
   return null;
 }
 function aliasWordRe(words){return new RegExp('(^|[^a-z])('+words.map(function(w){return reEsc(w).replace(/\s+/g,'\\s+')}).join('|')+')(?![a-z])','i')}
-function aliasDishRe(a){return new RegExp('(^|[^a-z])('+a.dishes.map(function(w){return reEsc(w).replace(/\s+/g,'\\s+')+'s?'}).join('|')+')(?![a-z])','i')}
+function aliasDishRe(a,kind){
+  var list=(kind==='strict'&&a.strict)?a.strict:a.dishes;
+  return new RegExp('(^|[^a-z])('+list.map(function(w){return reEsc(w).replace(/\s+/g,'\\s+')+'s?'}).join('|')+')(?![a-z])','i')}
 function aliasVenue(v,a){
   var blob=[v.name,v.cu,v.type,v.cuisine].filter(Boolean).join(' ');
   return aliasWordRe(a.cuisines).test(blob)||(a.names&&a.names.length&&aliasWordRe(a.names).test(blob));
@@ -193,13 +196,14 @@ function searchResults(){
   var box=$('sres');if(!box)return;var q=sq.trim();
   if(!q){box.innerHTML='<div class="hint">Try one of these</div><div class="chips" style="flex-wrap:wrap">'+SUGG.map(function(s){return '<button class="chip" data-sg="'+s+'">'+s+'</button>'}).join('')+'</div>';
     box.querySelectorAll('[data-sg]').forEach(function(b){b.onclick=function(){sq=b.getAttribute('data-sg');$('sq').value=sq;$('sx').hidden=false;searchResults()}});return}
-  var alias=aliasFor(q),re=alias?null:new RegExp('(^|[^a-z])'+reEsc(q.toLowerCase()),'i'),dre=alias?aliasDishRe(alias):null,o=origin(),res=[];
+  var alias=aliasFor(q),re=alias?null:new RegExp('(^|[^a-z])'+reEsc(q.toLowerCase()),'i'),dre=alias?aliasDishRe(alias):null,sre=alias?aliasDishRe(alias,'strict'):null,o=origin(),res=[];
   DATA.forEach(function(v){
     var score=0,hits=[],M=MENUS&&MENUS[v.id];
     if(alias){
-      if(aliasVenue(v,alias))score+=10;
-      (v.items||[]).forEach(function(i){if(i.q!=='meta'&&dre.test(i.name))hits.push([i.name,fmtPrice(i),'deal'])});
-      if(M)['f','d'].forEach(function(t){(M[t]||[]).forEach(function(s){s[1].forEach(function(it){if(dre.test(it[0]))hits.push([it[0],it[1]!=null?'$'+it[1]:'','menu'])})})});
+      var sa=aliasVenue(v,alias),ire=sa?dre:sre;
+      if(sa)score+=10;
+      (v.items||[]).forEach(function(i){if(i.q!=='meta'&&ire.test(i.name))hits.push([i.name,fmtPrice(i),'deal'])});
+      if(M)['f','d'].forEach(function(t){(M[t]||[]).forEach(function(s){s[1].forEach(function(it){if(ire.test(it[0]))hits.push([it[0],it[1]!=null?'$'+it[1]:'','menu'])})})});
       if(hits.length)score+=5;
     }else{
       if(re.test(v.name))score+=10;if(re.test(v.loc||'')||re.test(v.addr||''))score+=3;
