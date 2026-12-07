@@ -78,7 +78,10 @@ ok(curry.every((x,i)=>i===0||A.aliasTagScore(x.v,['curry'])<=A.aliasTagScore(cur
 ok(auth.some(x=>x.v.name==='Chaska Indian Restaurant'),'authentic indian includes Chaska');
 ok(auth[0] && (auth[0].v.rtags||[]).includes('authentic'),'top authentic result has the authentic tag');
 ok(!A.aliasFor('burger'),'burger does not use the alias path');
-ok(data.slice(854).every(v=>!v.hh&&!v.br&&!v.ln),'newly added spots have no unverified hh/br/ln deals');
+ok(data.slice(854,865).every(v=>!v.hh&&!v.br&&!v.ln),'review-research Indian/Pakistani spots have no unverified hh/br/ln deals');
+ok(!data[865].hh&&!data[866].hh&&data[865].ik&&data[866].ik,'Ari Sushi and Pho Saigon 8 are inKind-only with no deals');
+ok(data[867].hh&&/unverified/i.test(data[867].hh.notes||''),'Pinches Gramercy HH is marked unverified');
+ok(data[868].hh&&/pioneersaloonnv\.com/.test(data[868].hh.url||''),'Pioneer Saloon HH is from the venue site');
 
 console.log('alias tests:',pass,'passed,',fail,'failed');
 const summarize=res=>{
