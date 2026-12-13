@@ -15,11 +15,12 @@ var ICONS={chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>',camer
  chev:'<path d="m9 6 6 6-6 6"/>',back:'<path d="m15 6-6 6 6 6"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
  share:'<path d="M12 3v12M7 8l5-5 5 5M5 14v5h14v-5"/>',gift:'<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8S10 3 7.5 4.5 9 8 12 8zm0 0s2-5 4.5-3.5S15 8 12 8z"/>',
  nav:'<path d="M3 11 21 3l-8 18-2-8z"/>',ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
- loc:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>',home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',person:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',star:'<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.3L12 17.5 6.5 20.4l1-6.3L3 9.7l6.2-.9z" fill="currentColor" stroke="none"/>',beer:'<path d="M6 7h10v13H6zM16 10h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2M6 7a3 3 0 0 1 5-2 3 3 0 0 1 5 2"/>'
+ loc:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>',home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',person:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',star:'<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.3L12 17.5 6.5 20.4l1-6.3L3 9.7l6.2-.9z" fill="currentColor" stroke="none"/>',beer:'<path d="M6 7h10v13H6zM16 10h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2M6 7a3 3 0 0 1 5-2 3 3 0 0 1 5 2"/>',
+ dish:'<path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 21V3c-2.5 1.5-3.5 4-3.5 8H17"/>'
 };
 function ic(n,st){return '<svg viewBox="0 0 24 24"'+(st?' style="'+st+'"':'')+'>'+ICONS[n]+'</svg>'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-var ACR=/^(bbq|ipa|hh|blt|ny|vip|dj|tv|us|usa|uk|abv|ok|id)$/i;
+var ACR=/^(bbq|ipa|pbr|hh|blt|ny|vip|dj|tv|us|usa|uk|abv|ok|id)$/i;
 function tc(s){return String(s==null?'':s).replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,function(w){return ACR.test(w)?w.toUpperCase():w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()})}
 function present(s){return s&&String(s).trim()&&String(s).trim().toLowerCase()!=='not listed'}
 function safeUrl(u){return /^https?:\/\//i.test(u||'')?u:null}
@@ -191,7 +192,7 @@ function aliasRank(v){return (v.rating||0)*Math.log((v.reviews||0)+1)}
 /* === SEARCH_ALIAS_END === */
 function renderSearch(){
 
-  view.innerHTML=header('Find a spot, a dish, or a drink.')+'<label class="sbox">'+ic('search')+'<input id="sq" type="search" placeholder="Search spots, dishes, drinks, areas" autocomplete="off" enterkeyhint="search" value="'+esc(sq)+'"><button id="sx" aria-label="Clear search"'+(sq?'':' hidden')+'>'+ic('x')+'</button></label><div id="sres"></div>';
+  view.innerHTML=header('Find a spot, a dish, or a drink.')+'<label class="sbox">'+ic('search')+'<input id="sq" type="search" placeholder="Search spots, dishes, drinks, areas" autocomplete="off" enterkeyhint="search" value="'+esc(sq)+'"><button id="sx" aria-label="Clear search"'+(sq?'':' hidden')+'>'+ic('x')+'</button></label><a class="itemlink grad" href="#/items'+(sq?'?q='+encodeURIComponent(sq):'')+'"><span class="il">'+ic('dish')+'</span><span class="it"><b>Menu items</b><small>Cheapest beer, best burger: price, photo and rating</small></span><svg class="chev" viewBox="0 0 24 24">'+ICONS.chev+'</svg></a><div id="sres"></div>';
   var inp=$('sq');inp.oninput=function(){sq=inp.value;sLimit=30;$('sx').hidden=!sq;searchResults()};$('sx').onclick=function(){sq='';inp.value='';$('sx').hidden=true;searchResults();inp.focus()};
   searchResults();loadMenus().then(function(){if(location.hash.indexOf('#/search')===0&&sq)searchResults()});
 }
@@ -223,6 +224,114 @@ function searchResults(){
   if(res.length>sLimit)h+='<button class="btn ghost loadmore" id="smore">Show more ('+(res.length-sLimit)+')</button>';
   if(!res.length)h+=empty('search','No results','Try a different search term');
   box.innerHTML=h+'</div>';if($('smore'))$('smore').onclick=function(){sLimit+=40;searchResults()};
+}
+
+/* ---------- ITEMS (menu items page, layout C: 2-up grid, segmented Price | Rating | Distance sort, price histogram + slider, stepped distance bar) ---------- */
+var iq='',iSort='cheap',iVer=true,iLimit=30,ITEMIDX=null,itemsP=null,iMaxP=null,iMaxD=null,iAll=[];
+var ISUGG=['beer','burger','taco','margarita','wings','pizza','oysters','curry'];
+var ISORTS=[['cheap','Price'],['rated','Rating'],['near','Distance']];
+function loadItemData(){
+  if(itemsP)return itemsP;
+  var sg=fetch('item-signals.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return j.s||{}}).catch(function(){return {}});
+  itemsP=Promise.all([loadMenus(),loadPhotos(),sg]).then(function(a){ITEMIDX=BBItems.build(DATA,MENUS||{},{signals:a[2]});if(!MENUS)itemsP=null;return ITEMIDX}).catch(function(){itemsP=null;return null});
+  return itemsP;
+}
+function routeItems(hsh){
+  var m=hsh.match(/\?(.*)$/);iMaxP=null;iMaxD=null;
+  try{var st=sessionStorage.getItem('bb2ItemsFilters');if(st)iFOpen=st==='open'}catch(e){}
+  if(m&&/(^|&)(maxp|maxd)=/.test(m[1]))iFOpen=false;
+  if(m)m[1].split('&').forEach(function(kv){var p=kv.split('='),k=p[0],v=decodeURIComponent((p[1]||'').replace(/\+/g,' '));if(k==='q')iq=v;else if(k==='sort'&&/^(cheap|rated|near)$/.test(v))iSort=v;else if(k==='maxp'&&+v>0&&+v<50)iMaxP=+v;else if(k==='maxd'&&+v>0)iMaxD=+v});
+  document.querySelectorAll('#tabbar a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-tab')==='search')});
+  if(mapEl&&mapEl.parentNode)mapEl.parentNode.removeChild(mapEl);
+  renderItems();scrollTo(0,0);
+}
+function itemPhoto(x){return photoFor(vPhotos(x.v),x.e.name)}
+function itemIcon(e){return /\b(beers?|drafts?|ipa|lager|ale|stout)\b/i.test(e.name)?'beer':e.type==='drink'?'glass':'dish'}
+function monthLbl(d){var m=String(d||'').match(/^(\d{4})-(\d\d)/);return m?['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+m[1]:''}
+function fPriceLbl(p){return p==null?'Any price':'Up to $'+p}
+function fDistLbl(d){return d==null?'Any distance':'Within '+d+' mi'}
+/* Honest rating line: a dish signal only where reviewers named the dish; otherwise the venue's rating, labeled as the venue's. */
+function rateShort(x){
+  var r=x.rate,s=r.sig,h='';
+  if(s)h+='<span class="mk-sig">'+ic('star','width:11px;height:11px;vertical-align:-1px')+' '+(s.s==='pos'?(s.k==='diner'?'Diners praise this dish':'Critics praise this dish'):'Mixed reviews of this dish')+'</span><span class="mk-src">'+esc(s.src+(s.d?' · '+monthLbl(s.d):''))+'</span>';
+  if(r.rating)h+='<span class="mk-vr">'+ic('star','width:11px;height:11px;vertical-align:-1px;color:#E8A317')+' <b>'+r.rating+'</b> venue rating'+(s?'':'<em>not a rating of this dish</em>')+'</span>';
+  else if(!s)h+='<span class="mk-vr none">No rating yet</span>';
+  return h;
+}
+function priceHtml(pr){return pr.kind==='none'?'<span class="ipr na">No price</span>':'<span class="ipr'+(pr.kind==='off'?' off':'')+'">'+esc(pr.label)+'</span>'}
+function thumbHtml(x,i){
+  var ph=itemPhoto(x),e=x.e;
+  return ph?'<button class="ithumb sq" data-ip="'+i+'" aria-label="View photo of '+esc(tc(e.name))+'"><img src="'+esc(ph[0])+'" alt="'+esc(tc(e.name))+'" loading="lazy" decoding="async" onerror="this.parentNode.classList.add(\'none\');this.remove()">'+(ph.length>1?'<i>'+ph.length+'</i>':'')+'</button>':'<div class="ithumb none sq" aria-hidden="true">'+ic(itemIcon(e))+'</div>';
+}
+function itemGridCard(x,i){
+  var e=x.e,v=x.v;
+  return '<div class="mk-g" data-d="'+(x.d==null?'':x.d.toFixed(2))+'">'+thumbHtml(x,i)+'<div class="mk-gp">'+priceHtml(e.price)+'</div><div class="mk-gb"><div class="mk-gn">'+esc(tc(e.name))+'</div><a class="mk-gv" href="#/spot/'+v.id+'">'+esc(v.name)+'</a><div class="mk-gm">'+(x.d!=null?'<span>'+ic('pin','width:11px;height:11px;vertical-align:-1px')+' '+fmtMi(x.d,v)+'</span>':'')+(e.src==='deal'?'<span style="color:'+META[e.k].color+'">'+esc(META[e.k].label)+(e.unv?' · Unverified':'')+'</span>':'<span>Menu</span>')+'</div><div class="mk-gr">'+rateShort(x)+'</div></div></div>';
+}
+var iFOpen=(function(){try{return sessionStorage.getItem('bb2ItemsFilters')==='open'}catch(e){return false}})();
+function setFOpen(on){iFOpen=on;try{sessionStorage.setItem('bb2ItemsFilters',on?'open':'closed')}catch(e){}applyFOpen()}
+function applyFOpen(){var w=$('mkfw'),b=$('mkftog');if(!w||!b)return;w.classList.toggle('open',iFOpen);b.setAttribute('aria-expanded',String(iFOpen));var p=$('mkpanel');if(p)p.setAttribute('aria-hidden',String(!iFOpen))}
+function fSummary(){var t=[];if(iMaxP!=null)t.push('Under $'+iMaxP);if(iMaxD!=null)t.push(iMaxD+' mi');return t.join(' · ')}
+function renderItems(){
+  var sy=window.pageYOffset||0;
+  var h=header('Every dish and drink.')+'<label class="sbox">'+ic('search')+'<input id="iqin" type="search" placeholder="Beer, burger, taco, margarita, wings…" autocomplete="off" enterkeyhint="search" value="'+esc(iq)+'"><button id="iqx" aria-label="Clear search"'+(iq?'':' hidden')+'>'+ic('x')+'</button></label>'
+    +'<div class="mk-ctl"><div class="mk-seg" role="tablist" aria-label="Sort by">'+ISORTS.map(function(c){return '<button class="'+(c[0]===iSort?'on':'')+'" data-is="'+c[0]+'" role="tab" aria-selected="'+(c[0]===iSort)+'">'+c[1]+'</button>'}).join('')+'</div><button class="mk-ftog" id="mkftog" type="button" aria-controls="mkpanel" aria-expanded="false"><span class="mk-ftt">Filters</span><span class="mk-fsum" id="mkfsum"></span>'+'<svg class="mk-fch" viewBox="0 0 24 24" aria-hidden="true">'+ICONS.chev+'</svg>'+'</button></div>'
+    +'<div class="mk-fw" id="mkfw"><div class="mk-fwi"><div class="mk-panel" id="mkpanel"><div class="mk-ph"><b>Price</b><span id="mkpl"></span></div><div class="mk-hist" id="mkhist"></div><input type="range" id="mkcp" min="0" max="50" step="1" aria-label="Max price"><div class="mk-ticks"><span>$0</span><span>$10</span><span>$20</span><span>$30</span><span>$40</span><span>$50+</span></div>'
+    +'<div class="mk-ph" style="margin-top:14px"><b>Distance</b><span id="mkdl"></span></div><div class="mk-dbar" id="mkdbar">'+[1,3,5,10,null].map(function(d){return '<button type="button" data-fd="'+(d==null?'':d)+'" class="mk-stop"><i></i><span>'+(d==null?'Any':d+' mi')+'</span></button>'}).join('')+'</div></div></div></div><div id="ires"></div>';
+  view.innerHTML=h;applyFOpen();
+  var inp=$('iqin');inp.oninput=function(){iq=inp.value;iLimit=30;$('iqx').hidden=!iq;itemResults()};
+  $('iqx').onclick=function(){iq='';inp.value='';$('iqx').hidden=true;itemResults();inp.focus()};
+  view.querySelectorAll('[data-is]').forEach(function(b){b.onclick=function(){iSort=b.getAttribute('data-is');iLimit=30;renderItems()}});
+  view.querySelectorAll('[data-fd]').forEach(function(b){b.onclick=function(){var v=b.getAttribute('data-fd');iMaxD=v===''?null:+v;iLimit=30;itemResults()}});
+  var p=$('mkcp');p.value=iMaxP==null?50:iMaxP;
+  p.oninput=function(){iMaxP=+p.value>=50?null:+p.value;iLimit=30;itemResults()};
+  $('mkftog').onclick=function(){setFOpen(!iFOpen)};
+  itemResults();
+  if(sy)window.scrollTo(0,sy);
+  loadItemData().then(function(){if(location.hash.indexOf('#/items')===0)itemResults()});
+}
+var iRows=[];
+function itemRows(){
+  iAll=[];var q=iq.trim();if(!q||!ITEMIDX)return [];
+  var al=aliasFor(q),o=origin();
+  iAll=BBItems.query(ITEMIDX,{q:q,data:DATA,sort:iSort,verifiedOnly:iVer,dist:function(v){return miles(o,v)},alias:al?{venueOk:function(v){return aliasVenue(v,al)},dishRe:aliasDishRe(al)}:null});
+  return BBItems.filter(iAll,{maxPrice:iMaxP,maxDist:origin()?iMaxD:null});
+}
+function itemResults(){
+  var box=$('ires');if(!box)return;var q=iq.trim();
+  if(!q){box.innerHTML='<div class="hint">Try one of these</div><div class="chips" style="flex-wrap:wrap">'+ISUGG.map(function(s){return '<button class="chip" data-sg="'+s+'">'+s+'</button>'}).join('')+'</div><p class="note ipad">Prices come from happy-hour listings and venue menus. Ratings are the venue’s unless a dish says reviewers named it.</p>';
+    box.querySelectorAll('[data-sg]').forEach(function(b){b.onclick=function(){iq=b.getAttribute('data-sg');$('iqin').value=iq;$('iqx').hidden=false;itemResults()}});itemLive([]);return}
+  if(!ITEMIDX){box.innerHTML='<div class="hint">Loading menus…</div>';return}
+  var rows=itemRows(),noLoc=!origin(),hid=0,hidDist=0;
+  iRows=rows;
+  var md=noLoc?null:iMaxD,filt=iMaxP!=null||md!=null;
+  if(iMaxP!=null)hid=iAll.filter(function(x){return (md==null||(x.d!=null&&x.d<=md))&&!BBItems.hasNumeric(x.e.price)}).length;
+  if(md!=null)hidDist=iAll.filter(function(x){return x.d==null&&(iMaxP==null||(BBItems.hasNumeric(x.e.price)&&x.e.price.min<=iMaxP))}).length;
+  var cnt=filt?'<b id="mkcount">'+rows.length+'</b> of '+iAll.length+' items':'<b id="mkcount">'+rows.length+'</b> item'+(rows.length===1?'':'s');
+  var how=[];if(iMaxP!=null)how.push(fPriceLbl(iMaxP).toLowerCase());if(iMaxD!=null)how.push(noLoc?'distance needs location':fDistLbl(iMaxD).toLowerCase());
+  var sortLbl={cheap:'sorted by price',rated:'sorted by rating',near:noLoc?'nearest first (location off)':'sorted by distance'}[iSort];
+  var h='<div class="hint mk-hint"><span>'+cnt+(how.length?' · '+how.join(' · '):'')+' · '+sortLbl+'</span><button class="schip'+(iVer?' on':'')+'" id="iver" type="button" aria-pressed="'+iVer+'">Verified deals only</button></div>';
+  if(hid)h+='<div class="mk-note" id="mknoprice">'+hid+' '+(hid===1?'item':'items')+' without a set price hidden (half off, discount only or no price listed)</div>';
+  if(hidDist)h+='<div class="mk-note" id="mknodist">'+hidDist+' '+(hidDist===1?'item':'items')+' with unknown distance hidden</div>';
+  if(iSort==='rated')h+='<div class="mk-note">Dishes reviewers name come first, then venue rating.</div>';
+  h+='<div class="mk-grid">';rows.slice(0,iLimit).forEach(function(x,k){h+=itemGridCard(x,k)});h+='</div>';
+  if(rows.length>iLimit)h+='<div class="pad"><button class="btn ghost loadmore" id="imore">Show more ('+(rows.length-iLimit)+')</button></div>';
+  if(!rows.length)h+=empty('search','No items match',filt?'Try a higher price or a wider distance.':iVer?'Try another dish, or turn off “Verified deals only”.':'Try a different dish or drink.',filt?'<button class="btn ghost" id="mkclr" type="button">Clear filters</button>':'');
+  box.innerHTML=h;
+  $('iver').onclick=function(){iVer=!iVer;iLimit=30;itemResults()};
+  if($('mkclr'))$('mkclr').onclick=function(){iMaxP=null;iMaxD=null;renderItems()};
+  if($('imore'))$('imore').onclick=function(){iLimit+=40;itemResults()};
+  box.querySelectorAll('[data-ip]').forEach(function(b){b.onclick=function(){var x=iRows[+b.getAttribute('data-ip')],ph=itemPhoto(x);if(ph)openViewer([{name:x.e.name,price:x.e.price.label,srcs:ph}],0)}});
+  itemLive(rows);
+}
+function itemLive(rows){
+  var n=10,hb=BBItems.histogram(BBItems.filter(iAll,{maxDist:origin()?iMaxD:null}),5,n),mx=Math.max.apply(null,hb.concat([1])),he='',k;
+  for(k=0;k<n;k++){var on=iMaxP==null||k*5<iMaxP;he+='<div class="mk-hb'+(on?' on':'')+'" title="'+(k*5)+(k===n-1?'+':'–'+(k*5+5))+'"><i style="height:'+Math.max(hb[k]?4:1,Math.round(hb[k]/mx*100))+'%"></i></div>'}
+  if($('mkhist'))$('mkhist').innerHTML=he;
+  if($('mkpl'))$('mkpl').innerHTML=fPriceLbl(iMaxP)+(iq.trim()?' · <b>'+rows.length+'</b> of '+iAll.length:'');
+  if($('mkdl'))$('mkdl').textContent=fDistLbl(iMaxD)+(origin()?'':' (needs location)');
+  var fs=$('mkfsum');if(fs){var sm=fSummary();fs.textContent=sm;fs.hidden=!sm;$('mkftog').classList.toggle('on',!!sm)}
+  var sel=[1,3,5,10,null].indexOf(iMaxD);
+  view.querySelectorAll('#mkdbar .mk-stop').forEach(function(b,j){b.classList.toggle('on',j<=sel);b.classList.toggle('cur',j===sel)});
 }
 
 /* ---------- MAP (Explorer: floating glass search + chips, gold live pins / gray others, bottom carousel) ---------- */
@@ -444,6 +553,7 @@ function renderChat(){
 function route(){
   var hsh=location.hash||'#/now',m;
   if(/^#\/deals(\/|$)/.test(hsh)){history.replaceState(null,'','#/now');hsh='#/now'}
+  if(/^#\/items(\?|$)/.test(hsh))return routeItems(hsh);
   var tab=hsh.split('/')[1]||'now';
   document.querySelectorAll('#tabbar a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-tab')===tab)});
   if(tab!=='map'&&mapEl&&mapEl.parentNode)mapEl.parentNode.removeChild(mapEl);
