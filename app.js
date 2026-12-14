@@ -8,7 +8,7 @@ var KS=['hh','br','ln'];
 var DEAL_RE=/\$\s?\d|\d+\s?%|\bhalf[- ]?(off|price)|\bbogo\b|\d\s?for\s?\d|\boff\b|bottomless|\$/i;
 function realDeal(v,k){var c=v[k];if(!c)return false;var t=[c.deals,c.items,c.spec].filter(Boolean).join(' ');if(DEAL_RE.test(t))return true;return (v.items||[]).some(function(i){return i.q!=='meta'&&i.category===({hh:'hh',br:'brunch',ln:'late'})[k]&&i.name})}
 var META={hh:{label:'Happy Hour',color:'#FF5C8A',icon:'glass',icat:'hh'},br:{label:'Brunch',color:'#FF7A59',icon:'cup',icat:'brunch'},ln:{label:'Late Night',color:'#A78BFA',icon:'moon',icat:'late'}};
-var ICONS={chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>',camera:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',send:'<path d="M4 12 20 4l-6 16-3-7z"/>',
+var ICONS={trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9 17h6v3H9z"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>',camera:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',send:'<path d="M4 12 20 4l-6 16-3-7z"/>',
  flame:'<path d="M12 2s5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 1-3s0 2 2 2c0-4 2-9 2-9z" fill="currentColor" stroke="none"/>',
  glass:'<path d="M5 4h14l-7 8zM12 12v8M8 20h8"/>',cup:'<path d="M4 8h13v5a6 6 0 0 1-12 0zM17 9h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2"/>',moon:'<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',
  pin:'<path d="M12 21s-7-6-7-12a7 7 0 0 1 14 0c0 6-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -192,7 +192,7 @@ function aliasRank(v){return (v.rating||0)*Math.log((v.reviews||0)+1)}
 /* === SEARCH_ALIAS_END === */
 function renderSearch(){
 
-  view.innerHTML=header('Find a spot, a dish, or a drink.')+'<label class="sbox">'+ic('search')+'<input id="sq" type="search" placeholder="Search spots, dishes, drinks, areas" autocomplete="off" enterkeyhint="search" value="'+esc(sq)+'"><button id="sx" aria-label="Clear search"'+(sq?'':' hidden')+'>'+ic('x')+'</button></label><a class="itemlink grad" href="#/items'+(sq?'?q='+encodeURIComponent(sq):'')+'"><span class="il">'+ic('dish')+'</span><span class="it"><b>Menu items</b><small>Cheapest beer, best burger: price, photo and rating</small></span><svg class="chev" viewBox="0 0 24 24">'+ICONS.chev+'</svg></a><div id="sres"></div>';
+  view.innerHTML=header('Find a spot, a dish, or a drink.')+'<label class="sbox">'+ic('search')+'<input id="sq" type="search" placeholder="Search spots, dishes, drinks, areas" autocomplete="off" enterkeyhint="search" value="'+esc(sq)+'"><button id="sx" aria-label="Clear search"'+(sq?'':' hidden')+'>'+ic('x')+'</button></label><a class="itemlink grad" href="#/items'+(sq?'?q='+encodeURIComponent(sq):'')+'"><span class="il">'+ic('dish')+'</span><span class="it"><b>Menu items</b><small>Cheapest beer, best burger: price, photo and rating</small></span><svg class="chev" viewBox="0 0 24 24">'+ICONS.chev+'</svg></a><a class="itemlink grad" href="#/top10"><span class="il">'+ic('trophy')+'</span><span class="it"><b>Top 10</b><small>Best-rated spots by category: Chinese, Indian, burgers, cocktails…</small></span><svg class="chev" viewBox="0 0 24 24">'+ICONS.chev+'</svg></a><div id="sres"></div>';
   var inp=$('sq');inp.oninput=function(){sq=inp.value;sLimit=30;$('sx').hidden=!sq;searchResults()};$('sx').onclick=function(){sq='';inp.value='';$('sx').hidden=true;searchResults();inp.focus()};
   searchResults();loadMenus().then(function(){if(location.hash.indexOf('#/search')===0&&sq)searchResults()});
 }
@@ -332,6 +332,61 @@ function itemLive(rows){
   var fs=$('mkfsum');if(fs){var sm=fSummary();fs.textContent=sm;fs.hidden=!sm;$('mkftog').classList.toggle('on',!!sm)}
   var sel=[1,3,5,10,null].indexOf(iMaxD);
   view.querySelectorAll('#mkdbar .mk-stop').forEach(function(b,j){b.classList.toggle('on',j<=sel);b.classList.toggle('cur',j===sel)});
+}
+
+/* ---------- TOP 10 (categories page: ranked top 10 venues per category, venue ratings) ---------- */
+var tCat='chinese',T10=null,t10P=null,VCATS=null;
+function loadTop10(){
+  if(t10P)return t10P;
+  var vc=fetch('venue-cats.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return j.v||{}}).catch(function(){return {}});
+  t10P=Promise.all([loadMenus(),vc]).then(function(a){VCATS=a[1];T10=BBTop10.build(DATA,MENUS||{},VCATS);return T10}).catch(function(){t10P=null;return null});
+  return t10P;
+}
+function routeTop10(hsh){
+  var m=hsh.match(/[?&]c=([a-z]+)/);if(m&&BBTop10.CATS.some(function(c){return c.id===m[1]}))tCat=m[1];
+  document.querySelectorAll('#tabbar a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-tab')==='search')});
+  if(mapEl&&mapEl.parentNode)mapEl.parentNode.removeChild(mapEl);
+  renderTop10();scrollTo(0,0);
+}
+function renderTop10(){
+  var h=header('Top 10 by category.')+'<div class="t10cats" id="t10cats" role="tablist" aria-label="Categories"></div><div id="t10res"></div>';
+  view.innerHTML=h;
+  top10Results();
+  loadTop10().then(function(){if(location.hash.indexOf('#/top10')===0)top10Results()});
+}
+function t10DealTags(v){
+  var h='';
+  ['hh','br','ln'].forEach(function(k){if(!v[k])return;var m=META[k],c=v[k],tm=present(c.times)&&!/not listed/i.test(c.times)?ft(String(c.times).split(' | ')[0]):'';tm=tm.split(' & ').filter(function(x,j,A){return A.indexOf(x)===j}).join(' & ');var unv=/\bunverified\b|\bnot verified\b/i.test([c.conf,c.notes].filter(Boolean).join(' '));
+    h+='<span class="ctx" style="color:'+m.color+';border-color:'+rgba(m.color,.4)+'">'+ic(m.icon)+esc(m.label)+(tm?' · '+esc(tm):'')+'</span>'+(unv?'<span class="ctx unv">Unverified</span>':'')});
+  return h;
+}
+function t10Why(w){
+  return w.map(function(r){if(r==='Name')return 'Name says so';return r}).join(' · ');
+}
+function t10Row(x,rank,cat){
+  var v=x.v,o=origin(),dd=miles(o,v);
+  var rt=v.rating?'<span class="t10rt">'+ic('star','width:12px;height:12px;vertical-align:-1px;color:#E8A317')+' <b>'+v.rating+'</b> venue rating'+(v.reviews?' · '+Number(v.reviews).toLocaleString('en-US')+' reviews':' · review count not listed')+(v.src?' · '+esc(String(v.src).replace(/\s*\(.*\)$/,'')):'')+'</span>':'<span class="t10rt none">No venue rating yet</span>';
+  var extra='';
+  if(cat.id==='burgers'){var b=BBTop10.burgerDishes(v,MENUS);if(b.length)extra=b.length+' burger'+(b.length===1?'':'s')+' on the menu/deals: '+b.slice(0,3).map(tc).join(', ')+(b.length>3?'…':'')}
+  if(cat.id==='cocktails'){var c=BBTop10.cocktailDishes(v,MENUS);if(c.length)extra=c.length+' cocktail'+(c.length===1?'':'s')+' listed'}
+  var deals=t10DealTags(v);
+  return '<a class="t10row grad" href="#/spot/'+v.id+'"><span class="t10rk'+(rank<=3?' top':'')+'">'+rank+'</span><span class="t10b"><span class="t10n">'+esc(v.name)+'</span>'
+    +'<span class="t10sub">'+esc(v.loc||'')+(dd!=null?' · '+fmtMi(dd,v):'')+(x.others.length?' · +'+x.others.length+' more location'+(x.others.length===1?'':'s')+' in this category':'')+'</span>'
+    +rt+(deals?'<span class="t10deals">'+deals+'</span>':'')
+    +'<span class="t10why">'+esc(t10Why(x.why))+(extra?' · '+esc(extra):'')+'</span></span>'+ic('chev')+'</a>';
+}
+function top10Results(){
+  var cb=$('t10cats'),box=$('t10res');if(!cb||!box)return;
+  if(!T10){cb.innerHTML='';box.innerHTML='<div class="hint">Loading categories…</div>';return}
+  cb.innerHTML=T10.map(function(b){var nb=BBTop10.brands(b.members);return '<button class="chip'+(b.cat.id===tCat?' on':'')+'" data-tc="'+b.cat.id+'" role="tab" aria-selected="'+(b.cat.id===tCat)+'">'+esc(b.cat.label)+' <small>'+nb+'</small></button>'}).join('');
+  cb.querySelectorAll('[data-tc]').forEach(function(el){el.onclick=function(){tCat=el.getAttribute('data-tc');top10Results();var on=cb.querySelector('.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center'})}});
+  var b=T10.filter(function(x){return x.cat.id===tCat})[0],nb=BBTop10.brands(b.members),list=BBTop10.top(b.members,10);
+  var thin=nb<10;
+  var h='<div class="t10hd"><b>'+esc(b.cat.label)+'</b><span>'+(thin?'Only ':'')+nb+' spot'+(nb===1?'':'s')+(b.members.length!==nb?' ('+b.members.length+' locations)':'')+'</span></div>';
+  h+='<p class="t10note">'+(thin?'Fewer than 10 '+esc(b.cat.label)+' spots are in the data, so all of them are listed. ':'')+'Ranked by venue rating weighted by review count, so a 5.0 from a few reviews does not beat a 4.8 from thousands. One row per brand.</p>';
+  h+='<div class="pad">'+list.map(function(x,i){return t10Row(x,i+1,b.cat)}).join('')+'</div>';
+  if(!list.length)h+=empty('search','No spots','No venues in this category.');
+  box.innerHTML=h;
 }
 
 /* ---------- MAP (Explorer: floating glass search + chips, gold live pins / gray others, bottom carousel) ---------- */
@@ -554,6 +609,7 @@ function route(){
   var hsh=location.hash||'#/now',m;
   if(/^#\/deals(\/|$)/.test(hsh)){history.replaceState(null,'','#/now');hsh='#/now'}
   if(/^#\/items(\?|$)/.test(hsh))return routeItems(hsh);
+  if(/^#\/top10(\?|$)/.test(hsh))return routeTop10(hsh);
   var tab=hsh.split('/')[1]||'now';
   document.querySelectorAll('#tabbar a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-tab')===tab)});
   if(tab!=='map'&&mapEl&&mapEl.parentNode)mapEl.parentNode.removeChild(mapEl);
