@@ -30,8 +30,9 @@ const B=T.build(data,menus,cats.v);
 const by=id=>B.find(b=>b.cat.id===id);
 const ids=id=>by(id).members.map(m=>m.v.id);
 
-ok(data.length===869,'data still has 869 venues (IDs unchanged)');
-ok(Object.keys(cats.v).every(k=>+k>=0&&+k<869),'venue-cats ids are valid venue ids');
+ok(data.length===873,'data has 873 venues after inKind sync 2026-12-14 (IDs unchanged, new spots appended as 869–872)');
+ok([869,870,871,872].every(i=>data[i]&&data[i].ik&&data[i].ik.s==='Yes'&&!data[i].hh&&!data[i].br&&!data[i].ln),'new inKind spots 869–872 are inKind-only with no deals');
+ok(Object.keys(cats.v).every(k=>+k>=0&&+k<data.length),'venue-cats ids are valid venue ids');
 ok(['137','163','227','245','842'].every(k=>!cats.v[k]),'Google records that were a different business are dropped');
 ok(Object.values(cats.v).every(x=>Array.isArray(x.c)&&x.c.length),'every venue-cats entry has labels');
 
